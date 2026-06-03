@@ -1,0 +1,238 @@
+<template>
+  <view class="inspection-card">
+    <!-- 卡片头部 -->
+    <view class="inspection-card-header">
+      <view class="inspection-status">
+        <view
+          class="inspection-status-dot"
+          :style="{ backgroundColor: statusDotColor }"
+        ></view>
+        <text class="inspection-status-text">{{ order.statusText }}</text>
+      </view>
+      <text class="inspection-create-time">创建时间: {{ order.createTime }}</text>
+    </view>
+    <view class="inspection-card-divider"></view>
+
+    <!-- 卡片内容 -->
+    <view class="inspection-card-body">
+      <text class="inspection-info">{{ order.roomName }}</text>
+      <text class="inspection-info">{{ order.address }}</text>
+      <text class="inspection-info">上门时间: {{ order.visitTime }}</text>
+    </view>
+
+    <!-- 卡片操作区 -->
+    <view class="inspection-card-actions">
+      <view v-if="order.showCheckbox" class="inspection-action-checkbox">
+        <x-checkbox
+          :model-value="order.checked ? '1' : ''"
+          value="1"
+          un-check-value=""
+          color="#3093FF"
+          un-check-color="#DDDDDD"
+          size="28"
+          icon="check-line"
+          icon-size="20"
+          label=""
+          label-space="0"
+          round="8"
+          @change="handleCheckboxToggle()"
+        />
+      </view>
+      <view class="inspection-action-buttons">
+        <view v-if="order.showPrimaryAction" class="inspection-action-primary">
+          <x-button
+            skin="outline"
+            color="#3093FF"
+            font-color="#3093FF"
+            border="2"
+            :height="BUTTON_HEIGHT"
+            :width="BUTTON_WIDTH"
+            :round="BUTTON_ROUND"
+            :font-size="BUTTON_FONT_SIZE"
+            @click="handlePrimaryAction"
+          >
+            {{ order.primaryAction }}
+          </x-button>
+        </view>
+        <view class="inspection-action-detail">
+          <x-button
+            color="#3093FF"
+            font-color="#FFFFFF"
+            :height="BUTTON_HEIGHT"
+            :width="BUTTON_WIDTH"
+            :round="BUTTON_ROUND"
+            :font-size="BUTTON_FONT_SIZE"
+            @click="handleDetailAction"
+          >
+            查看详情
+          </x-button>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="uts">
+import type { InspectionWorkOrderCardInfo } from '@/pages/rent-check-out/rent-check-out-types.uts'
+
+const props = defineProps({
+  /** 工单卡片展示数据 */
+  order: {
+    type: Object as PropType<InspectionWorkOrderCardInfo>,
+    default: (): InspectionWorkOrderCardInfo => {
+      return {
+        id: '',
+        statusText: '',
+        statusKey: '',
+        roomName: '',
+        address: '',
+        visitTime: '',
+        createTime: '',
+        primaryAction: '',
+        showPrimaryAction: false,
+        showCheckbox: false,
+        checked: false,
+      } as InspectionWorkOrderCardInfo
+    },
+  },
+})
+
+const emit = defineEmits(['primary', 'detail', 'checkboxChange'])
+
+/** 根据 statusKey 推导状态圆点颜色 */
+function getStatusColor(statusKey: string): string {
+  if (statusKey == 'pending') return '#959595'
+  if (statusKey == 'in-progress') return '#3093FF'
+  if (statusKey == 'completed') return '#4FC987'
+  if (statusKey == 'overdue') return '#FF4D4F'
+  return '#959595'
+}
+
+/** 状态圆点颜色（由 statusKey 推导，不再由外部传入颜色值） */
+const statusDotColor = computed((): string => {
+  return getStatusColor(props.order.statusKey)
+})
+
+/** 按钮尺寸常量（对应设计稿 27px / 76px / 13px） */
+const BUTTON_HEIGHT = '54'
+const BUTTON_WIDTH = '152'
+const BUTTON_ROUND = '54'
+const BUTTON_FONT_SIZE = '26'
+
+/** 触发卡片主操作 */
+function handlePrimaryAction(): void {
+  emit('primary', props.order.id)
+}
+
+/** 触发查看详情操作 */
+function handleDetailAction(): void {
+  emit('detail', props.order.id)
+}
+
+/** 切换工单选中状态 */
+function handleCheckboxToggle(): void {
+  emit('checkboxChange', props.order.id, !props.order.checked)
+}
+</script>
+
+<style>
+.inspection-card {
+  position: relative;
+  min-height: 290rpx;
+  margin-left: 30rpx;
+  margin-right: 30rpx;
+  margin-bottom: 16rpx;
+  border-radius: 8rpx;
+  background-color: #ffffff;
+  overflow: visible;
+}
+
+.inspection-card-header {
+  height: 62rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspection-card-divider {
+  margin-left: 20rpx;
+  margin-right: 20rpx;
+  height: 2rpx;
+  background-color: #F4F4F4;
+}
+
+.inspection-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.inspection-status-dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 10rpx;
+  margin-right: 10rpx;
+}
+
+.inspection-status-text {
+  font-size: 26rpx;
+  line-height: 36rpx;
+  color: #333333;
+}
+
+.inspection-create-time {
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #B0B0B0;
+}
+
+.inspection-card-body {
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  padding-top: 12rpx;
+  padding-bottom: 72rpx;
+}
+
+.inspection-info {
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #767676;
+}
+
+.inspection-card-actions {
+  position: absolute;
+  left: 20rpx;
+  right: 20rpx;
+  bottom: 20rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspection-action-checkbox {
+  width: 36rpx;
+  height: 36rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspection-action-buttons {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: auto;
+}
+
+.inspection-action-primary {
+  margin-right: 16rpx;
+}
+
+.inspection-action-detail {
+  width: 152rpx;
+}
+</style>

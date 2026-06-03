@@ -1,0 +1,772 @@
+<template>
+  <view class="inspect-page">
+    <view class="inspect-nav-wrap">
+      <mobile-nav-bar title="查验" :lanhu-compact="true" />
+    </view>
+
+    <view class="inspect-filter" @click="handleFilterTap">
+      <text class="inspect-filter-text">{{ currentFilterLabel }}</text>
+      <image class="inspect-filter-caret" src="/static/icons/rent-check-out/dropdown.png" mode="aspectFit" />
+    </view>
+
+    <scroll-view class="inspect-scroll" scroll-y="true">
+      <view class="inspect-body">
+        <view class="inspect-card">
+          <view
+            v-for="(category, categoryIndex) in inspectCategoryList"
+            :key="category.id"
+            class="inspect-category"
+          >
+            <view
+              class="inspect-category-header"
+              :class="category.expanded ? 'inspect-category-header--active' : ''"
+              @click="handleToggleCategory(category.id)"
+            >
+              <view
+                class="inspect-category-dot"
+                :class="category.expanded ? 'inspect-category-dot--active' : ''"
+              >
+                <text
+                  v-if="category.done"
+                  class="inspect-category-check"
+                  :class="category.expanded ? 'inspect-category-check--active' : ''"
+                >✓</text>
+              </view>
+              <text
+                class="inspect-category-title"
+                :class="category.expanded ? 'inspect-category-title--active' : ''"
+              >{{ getCategoryTitle(category) }}</text>
+              <text
+                class="inspect-category-arrow"
+                :class="category.expanded ? 'inspect-category-arrow--active' : ''"
+              >⌄</text>
+            </view>
+
+            <view
+              v-if="category.expanded"
+              class="inspect-category-panel"
+            >
+              <view
+                v-for="(inspectItem, itemIndex) in category.items"
+                :key="inspectItem.id"
+                class="inspect-item"
+              >
+                <view class="inspect-item-title-row">
+                  <view
+                    class="inspect-item-dot"
+                    :class="inspectItem.done ? 'inspect-item-dot--done' : ''"
+                  >
+                    <text v-if="inspectItem.done" class="inspect-item-check">✓</text>
+                  </view>
+                  <text class="inspect-item-name">{{ inspectItem.indexLabel }}{{ inspectItem.name }}</text>
+                </view>
+
+                <view class="inspect-status-options">
+                  <view
+                    v-for="statusOpt in statusOptions"
+                    :key="statusOpt"
+                    class="inspect-status-tag"
+                    :class="inspectItem.selectedStatus == statusOpt ? 'inspect-status-tag--active' : ''"
+                    @click="handleSelectStatus(category.id, inspectItem.id, statusOpt)"
+                  >
+                    <text
+                      class="inspect-status-tag-text"
+                      :class="inspectItem.selectedStatus == statusOpt ? 'inspect-status-tag-text--active' : ''"
+                    >{{ statusOpt }}</text>
+                  </view>
+                </view>
+
+                <view class="inspect-photo-list">
+                  <view
+                    v-for="photo in inspectItem.photos"
+                    :key="photo.id"
+                    class="inspect-photo-item inspect-photo-item--filled"
+                    @click="handlePreviewPhoto(category.id, inspectItem.id, photo.path)"
+                  >
+                    <image class="inspect-photo-image" :src="photo.path" mode="aspectFill" />
+                    <view
+                      class="inspect-photo-remove"
+                      @click.stop="handleRemovePhoto(category.id, inspectItem.id, photo.id)"
+                    >
+                      <text class="inspect-photo-remove-text">×</text>
+                    </view>
+                  </view>
+                  <view
+                    v-if="inspectItem.photos.length < maxPhotoCount"
+                    class="inspect-photo-item inspect-photo-item--add"
+                    @click="handleChoosePhoto(category.id, inspectItem.id)"
+                  >
+                    <text class="inspect-photo-plus">＋</text>
+                  </view>
+                </view>
+                <view
+                  v-if="itemIndex < category.items.length - 1"
+                  class="inspect-item-divider"
+                ></view>
+              </view>
+            </view>
+
+            <view
+              v-if="categoryIndex < inspectCategoryList.length - 1"
+              class="inspect-row-divider"
+            ></view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="inspect-bottom-bar" :style="bottomBarStyle">
+      <view class="inspect-bottom-buttons">
+        <view class="inspect-action-button inspect-action-button--secondary" @click="handleReserveNextVisit">
+          <text class="inspect-action-button-text inspect-action-button-text--secondary">预约下次上门</text>
+        </view>
+        <view class="inspect-action-button inspect-action-button--primary" @click="handleSubmit">
+          <text class="inspect-action-button-text inspect-action-button-text--primary">完成查验</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="uts">
+type InspectPhoto = {
+  id: string
+  path: string
+}
+
+type InspectItem = {
+  id: string
+  indexLabel: string
+  name: string
+  selectedStatus: string
+  done: boolean
+  photos: InspectPhoto[]
+}
+
+type InspectCategory = {
+  id: string
+  title: string
+  done: boolean
+  expanded: boolean
+  items: InspectItem[]
+}
+
+const safeAreaBottom = uni.getWindowInfo().safeAreaInsets.bottom
+const statusOptions = ['完好', '损坏', '老化']
+const maxPhotoCount = 2
+const currentFilterLabel = ref<string>('已查验')
+const orderId = ref<string>('')
+
+const inspectCategoryList = ref<InspectCategory[]>([
+  {
+    id: 'lighting',
+    title: '灯具开关等耗材类',
+    done: false,
+    expanded: true,
+    items: [
+      {
+        id: 'lighting-1',
+        indexLabel: '01',
+        name: '灯泡、灯管等光源',
+        selectedStatus: '完好',
+        done: false,
+        photos: [
+          {
+            id: 'lighting-1-demo',
+            path: '/static/icons/rent-check-out/inspect/photo-preview.svg',
+          } as InspectPhoto,
+        ],
+      } as InspectItem,
+      {
+        id: 'lighting-2',
+        indexLabel: '02',
+        name: '开关、插座、插座盖板',
+        selectedStatus: '老化',
+        done: true,
+        photos: [] as InspectPhoto[],
+      } as InspectItem,
+    ],
+  } as InspectCategory,
+  {
+    id: 'kitchen',
+    title: '厨房及其设备设施',
+    done: false,
+    expanded: false,
+    items: [
+      { id: 'kitchen-1', indexLabel: '01', name: '灶台', selectedStatus: '', done: true, photos: [] as InspectPhoto[] } as InspectItem,
+      { id: 'kitchen-2', indexLabel: '02', name: '橱柜', selectedStatus: '', done: false, photos: [] as InspectPhoto[] } as InspectItem,
+    ],
+  } as InspectCategory,
+  {
+    id: 'meter',
+    title: '仪表读数',
+    done: false,
+    expanded: false,
+    items: [
+      { id: 'meter-1', indexLabel: '01', name: '水表读数', selectedStatus: '', done: true, photos: [] as InspectPhoto[] } as InspectItem,
+      { id: 'meter-2', indexLabel: '02', name: '电表读数', selectedStatus: '', done: false, photos: [] as InspectPhoto[] } as InspectItem,
+      { id: 'meter-3', indexLabel: '03', name: '燃气表读数', selectedStatus: '', done: false, photos: [] as InspectPhoto[] } as InspectItem,
+    ],
+  } as InspectCategory,
+])
+
+const bottomBarStyle = computed((): string => {
+  return 'padding-bottom:' + safeAreaBottom.toString() + 'px;'
+})
+
+onLoad((options: OnLoadOptions) => {
+  const routeOrderId = options['orderId']
+  if (routeOrderId != null && routeOrderId.length > 0) {
+    orderId.value = routeOrderId
+  }
+})
+
+function isItemCompleted(item: InspectItem): boolean {
+  return item.done
+}
+
+function getCompletedCount(category: InspectCategory): number {
+  let completed = 0
+  for (let i = 0; i < category.items.length; i++) {
+    if (isItemCompleted(category.items[i])) {
+      completed++
+    }
+  }
+  return completed
+}
+
+function getCategoryTitle(category: InspectCategory): string {
+  return category.title + '(' + getCompletedCount(category).toString() + '/' + category.items.length.toString() + ')'
+}
+
+function buildItem(
+  item: InspectItem,
+  selectedStatus: string | null,
+  done: boolean | null,
+  photos: InspectPhoto[] | null,
+): InspectItem {
+  return {
+    id: item.id,
+    indexLabel: item.indexLabel,
+    name: item.name,
+    selectedStatus: selectedStatus == null ? item.selectedStatus : selectedStatus,
+    done: done == null ? item.done : done,
+    photos: photos == null ? item.photos : photos,
+  } as InspectItem
+}
+
+function refreshCategoryState(category: InspectCategory, items: InspectItem[], expanded: boolean | null): InspectCategory {
+  let allDone = true
+  for (let i = 0; i < items.length; i++) {
+    if (!isItemCompleted(items[i])) {
+      allDone = false
+    }
+  }
+  return {
+    id: category.id,
+    title: category.title,
+    done: allDone,
+    expanded: expanded == null ? category.expanded : expanded,
+    items: items,
+  } as InspectCategory
+}
+
+function findInspectItem(categoryId: string, itemId: string): InspectItem | null {
+  for (let i = 0; i < inspectCategoryList.value.length; i++) {
+    const category = inspectCategoryList.value[i]
+    if (category.id != categoryId) {
+      continue
+    }
+    for (let j = 0; j < category.items.length; j++) {
+      if (category.items[j].id == itemId) {
+        return category.items[j]
+      }
+    }
+  }
+  return null
+}
+
+function replaceInspectItem(categoryId: string, itemId: string, replacement: InspectItem): void {
+  const nextCategories: InspectCategory[] = []
+  for (let i = 0; i < inspectCategoryList.value.length; i++) {
+    const category = inspectCategoryList.value[i]
+    if (category.id != categoryId) {
+      nextCategories.push(category)
+      continue
+    }
+    const nextItems: InspectItem[] = []
+    for (let j = 0; j < category.items.length; j++) {
+      const item = category.items[j]
+      nextItems.push(item.id == itemId ? replacement : item)
+    }
+    nextCategories.push(refreshCategoryState(category, nextItems, null))
+  }
+  inspectCategoryList.value = nextCategories
+}
+
+function handleFilterTap(): void {
+  uni.showActionSheet({
+    itemList: ['已查验', '全部', '未查验'],
+    success: (result) => {
+      if (result.tapIndex == 0) {
+        currentFilterLabel.value = '已查验'
+      } else if (result.tapIndex == 1) {
+        currentFilterLabel.value = '全部'
+      } else {
+        currentFilterLabel.value = '未查验'
+      }
+    },
+  })
+}
+
+function handleToggleCategory(categoryId: string): void {
+  const nextCategories: InspectCategory[] = []
+  for (let i = 0; i < inspectCategoryList.value.length; i++) {
+    const category = inspectCategoryList.value[i]
+    nextCategories.push(refreshCategoryState(category, category.items, category.id == categoryId ? !category.expanded : category.expanded))
+  }
+  inspectCategoryList.value = nextCategories
+}
+
+function handleSelectStatus(categoryId: string, itemId: string, status: string): void {
+  const targetItem = findInspectItem(categoryId, itemId)
+  if (targetItem == null) {
+    return
+  }
+  const inspectItem = targetItem as InspectItem
+  replaceInspectItem(categoryId, itemId, buildItem(inspectItem, status, inspectItem.done, null))
+}
+
+function handleChoosePhoto(categoryId: string, itemId: string): void {
+  const targetItem = findInspectItem(categoryId, itemId)
+  if (targetItem == null) {
+    return
+  }
+  const inspectItem = targetItem as InspectItem
+  const remainCount = maxPhotoCount - inspectItem.photos.length
+  if (remainCount <= 0) {
+    return
+  }
+  uni.chooseImage({
+    count: remainCount,
+    sourceType: ['album', 'camera'] as string[],
+    sizeType: ['compressed'] as string[],
+    success: (result) => {
+      const currentItem = findInspectItem(categoryId, itemId)
+      if (currentItem == null) {
+        return
+      }
+      const inspectItem = currentItem as InspectItem
+      const paths = result.tempFilePaths
+      const nextPhotos: InspectPhoto[] = []
+      for (let i = 0; i < inspectItem.photos.length; i++) {
+        nextPhotos.push(inspectItem.photos[i])
+      }
+      for (let j = 0; j < paths.length && nextPhotos.length < maxPhotoCount; j++) {
+        nextPhotos.push({
+          id: inspectItem.id + '-photo-' + new Date().getTime().toString() + '-' + j.toString(),
+          path: paths[j],
+        } as InspectPhoto)
+      }
+      replaceInspectItem(categoryId, itemId, buildItem(inspectItem, null, inspectItem.done, nextPhotos))
+    },
+  })
+}
+
+function handlePreviewPhoto(categoryId: string, itemId: string, currentPath: string): void {
+  const targetItem = findInspectItem(categoryId, itemId)
+  if (targetItem == null) {
+    return
+  }
+  const inspectItem = targetItem as InspectItem
+  const urls: string[] = []
+  for (let i = 0; i < inspectItem.photos.length; i++) {
+    urls.push(inspectItem.photos[i].path)
+  }
+  uni.previewImage({
+    current: currentPath,
+    urls: urls,
+  })
+}
+
+function handleRemovePhoto(categoryId: string, itemId: string, photoId: string): void {
+  const targetItem = findInspectItem(categoryId, itemId)
+  if (targetItem == null) {
+    return
+  }
+  const inspectItem = targetItem as InspectItem
+  const nextPhotos: InspectPhoto[] = []
+  for (let i = 0; i < inspectItem.photos.length; i++) {
+    if (inspectItem.photos[i].id != photoId) {
+      nextPhotos.push(inspectItem.photos[i])
+    }
+  }
+  replaceInspectItem(categoryId, itemId, buildItem(inspectItem, null, inspectItem.done, nextPhotos))
+}
+
+function validateAllSelected(): boolean {
+  for (let i = 0; i < inspectCategoryList.value.length; i++) {
+    const category = inspectCategoryList.value[i]
+    for (let j = 0; j < category.items.length; j++) {
+      if (category.items[j].selectedStatus.length == 0) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+function handleReserveNextVisit(): void {
+  uni.showToast({ title: '预约下次上门（模拟）', icon: 'none' })
+}
+
+function handleSubmit(): void {
+  if (!validateAllSelected()) {
+    uni.showToast({ title: '请完成所有查验项目', icon: 'none' })
+    return
+  }
+  uni.navigateTo({
+    url: '/pages/rent-check-out/rent-check-out-inspect-result?orderId=' + encodeURIComponent(orderId.value),
+  })
+}
+</script>
+
+<style>
+.inspect-page {
+  flex: 1;
+  background-color: #f5f5f5;
+}
+
+.inspect-nav-wrap {
+  background-color: #ffffff;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f4f4f4;
+}
+
+.inspect-filter {
+  width: 208rpx;
+  height: 52rpx;
+  margin-left: 30rpx;
+  margin-top: 16rpx;
+  border-radius: 8rpx;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-filter-text {
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #333333;
+}
+
+.inspect-filter-caret {
+  width: 20rpx;
+  height: 20rpx;
+  margin-left: 74rpx;
+}
+
+.inspect-scroll {
+  flex: 1;
+}
+
+.inspect-body {
+  padding-top: 16rpx;
+  padding-bottom: 190rpx;
+}
+
+.inspect-card {
+  box-sizing: border-box;
+  width: 690rpx;
+  min-height: 940rpx;
+  margin-left: 30rpx;
+  margin-right: 30rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  border-radius: 8rpx;
+  background-color: #ffffff;
+}
+
+.inspect-category {
+  display: flex;
+  flex-direction: column;
+}
+
+.inspect-category-header {
+  height: 62rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.inspect-category-header--active {
+  height: 62rpx;
+}
+
+.inspect-category-dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 10rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8e8e8;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-category-dot--active {
+  border-color: #3093ff;
+}
+
+.inspect-category-check {
+  font-size: 16rpx;
+  line-height: 20rpx;
+  color: #767676;
+  text-align: center;
+}
+
+.inspect-category-check--active {
+  color: #3093ff;
+}
+
+.inspect-category-title {
+  margin-left: 10rpx;
+  font-size: 26rpx;
+  line-height: 32rpx;
+  color: #333333;
+}
+
+.inspect-category-title--active {
+  color: #3093ff;
+}
+
+.inspect-category-arrow {
+  margin-left: auto;
+  width: 30rpx;
+  font-size: 32rpx;
+  line-height: 32rpx;
+  color: #767676;
+  text-align: center;
+}
+
+.inspect-category-arrow--active {
+  color: #3093ff;
+}
+
+.inspect-category-panel {
+  padding-top: 24rpx;
+}
+
+.inspect-item {
+  min-height: 300rpx;
+  padding-bottom: 0;
+}
+
+.inspect-item-title-row {
+  height: 32rpx;
+  margin-left: 30rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.inspect-item-dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 10rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #3093ff;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-item-dot--done {
+  background-color: #3093ff;
+}
+
+.inspect-item-check {
+  font-size: 16rpx;
+  line-height: 20rpx;
+  color: #ffffff;
+  text-align: center;
+}
+
+.inspect-item-name {
+  margin-left: 10rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #666666;
+}
+
+.inspect-status-options {
+  margin-left: 62rpx;
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.inspect-status-tag {
+  box-sizing: border-box;
+  width: 86rpx;
+  height: 44rpx;
+  margin-right: 40rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #3093ff;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-status-tag--active {
+  background-color: #e4f1ff;
+}
+
+.inspect-status-tag-text {
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #767676;
+  text-align: center;
+}
+
+.inspect-status-tag-text--active {
+  color: #3093ff;
+}
+
+.inspect-photo-list {
+  margin-left: 62rpx;
+  margin-top: 32rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.inspect-photo-item {
+  position: relative;
+  width: 146rpx;
+  height: 146rpx;
+  margin-right: 20rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8e8e8;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-photo-item--filled {
+  overflow: hidden;
+}
+
+.inspect-photo-image {
+  width: 146rpx;
+  height: 146rpx;
+}
+
+.inspect-photo-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 36rpx;
+  height: 36rpx;
+  background-color: #3c3f38;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-photo-remove-text {
+  font-size: 28rpx;
+  line-height: 36rpx;
+  color: #e8e8e8;
+  text-align: center;
+}
+
+.inspect-photo-plus {
+  font-size: 64rpx;
+  line-height: 72rpx;
+  color: #e8e8e8;
+  text-align: center;
+}
+
+.inspect-item-divider {
+  height: 1rpx;
+  margin-left: 5rpx;
+  margin-right: 5rpx;
+  margin-top: 48rpx;
+  background-color: #f4f4f4;
+}
+
+.inspect-row-divider {
+  height: 1rpx;
+  margin-left: 5rpx;
+  margin-right: 5rpx;
+  background-color: #f4f4f4;
+}
+
+.inspect-bottom-bar {
+  box-sizing: border-box;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  min-height: 160rpx;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+  padding-top: 20rpx;
+  background-color: #ffffff;
+}
+
+.inspect-bottom-buttons {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspect-action-button {
+  box-sizing: border-box;
+  width: 336rpx;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-action-button--secondary {
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #3093ff;
+  background-color: #ffffff;
+}
+
+.inspect-action-button--primary {
+  background-color: #3093ff;
+}
+
+.inspect-action-button-text {
+  font-size: 32rpx;
+  line-height: 42rpx;
+  text-align: center;
+}
+
+.inspect-action-button-text--secondary {
+  color: #3093ff;
+}
+
+.inspect-action-button-text--primary {
+  color: #ffffff;
+}
+</style>

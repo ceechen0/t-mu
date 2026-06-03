@@ -1,0 +1,347 @@
+<template>
+  <view class="mobile-nav-bar" :class="{ 'mobile-nav-bar--fixed': fixed }">
+    <view class="mobile-nav-bar-status" :style="{ height: statusBarHeightPx + 'px' }"></view>
+    <view
+      class="mobile-nav-bar-row"
+      :class="{ 'mobile-nav-bar-row--compact': lanhuCompact }"
+    >
+      <view
+        class="mobile-nav-bar-back"
+        :class="{ 'mobile-nav-bar-back--compact': lanhuCompact }"
+        @click="handleBack"
+      >
+        <image
+          v-if="lanhuCompact"
+          class="mobile-nav-bar-back-image"
+          :src="BACK_ICON_IMAGE_SRC"
+          mode="aspectFit"
+        />
+        <x-icon v-else name="arrow-left-s-line" color="#333333" font-size="22" />
+      </view>
+      <text
+        class="mobile-nav-bar-title"
+        :class="{ 'mobile-nav-bar-title--compact': lanhuCompact }"
+      >{{ title }}</text>
+      <view
+        class="mobile-nav-bar-right"
+        :class="{ 'mobile-nav-bar-right--compact': lanhuCompact }"
+      >
+        <slot name="right">
+          <view
+            class="mobile-nav-bar-side"
+            :class="{ 'mobile-nav-bar-side--compact': lanhuCompact }"
+          ></view>
+        </slot>
+      </view>
+    </view>
+    <view
+      v-if="hasTabs"
+      class="mobile-nav-bar-tabs"
+      :class="tabWrapClass"
+    >
+      <x-radio-button
+        :model-value="tabId"
+        :list="tabList"
+        :bg-color="tabBgColor"
+        :active-color="tabActiveColor"
+        :active-font-color="tabActiveFontColor"
+        :font-color="tabFontColor"
+        :font-size="tabRadioFontSize"
+        :height="tabRadioHeight"
+        :space="tabRadioSpace"
+        :round="tabRadioRound"
+        :text-style="tabTextStyle"
+        @update:model-value="handleTabIdUpdate"
+        @change="handleTabChange"
+      />
+    </view>
+
+    <slot name="extra"></slot>
+  </view>
+</template>
+
+<script setup lang="uts">
+import type { RADIO_BUTTON } from '@/uni_modules/tmx-ui/interface.uts'
+
+/** 返回按钮切图 */
+const BACK_ICON_IMAGE_SRC = '/static/icons/rent-check-out/back.png'
+
+const props = defineProps({
+  /** 导航标题 */
+  title: {
+    type: String,
+    default: '',
+  },
+  /** 状态栏高度（px），通用模式保持旧行为；紧凑模式使用设计稿最小 44px */
+  statusBarHeight: {
+    type: Number,
+    default: 0,
+  },
+  /** 头部 Tab 列表，有值时展示胶囊切换 */
+  tabList: {
+    type: Array as PropType<RADIO_BUTTON[]>,
+    default: (): RADIO_BUTTON[] => [] as RADIO_BUTTON[],
+  },
+  /** 当前选中的 Tab id */
+  tabId: {
+    type: String,
+    default: '',
+  },
+  /** Tab 背景色 */
+  tabBgColor: {
+    type: String,
+    default: '#f3f5f8',
+  },
+  /** Tab 选中块背景色 */
+  tabActiveColor: {
+    type: String,
+    default: '#ffffff',
+  },
+  /** Tab 选中文字颜色 */
+  tabActiveFontColor: {
+    type: String,
+    default: '#3093ff',
+  },
+  /** Tab 未选中文字颜色 */
+  tabFontColor: {
+    type: String,
+    default: '#333333',
+  },
+  /** Tab 文字样式 */
+  tabTextStyle: {
+    type: String,
+    default: 'font-weight:bold;',
+  },
+  /** Tab 高度（rpx） */
+  tabHeight: {
+    type: Number,
+    default: 78,
+  },
+  /** Tab 内边距（rpx） */
+  tabSpace: {
+    type: Number,
+    default: 6,
+  },
+  /** Tab 圆角（rpx） */
+  tabRound: {
+    type: Number,
+    default: 12,
+  },
+  /** Tab 字号（rpx） */
+  tabFontSize: {
+    type: Number,
+    default: 26,
+  },
+  /** 是否自定义返回逻辑，为 true 时不自动 navigateBack，仅 emit('back') */
+  customBack: {
+    type: Boolean,
+    default: false,
+  },
+  /** 是否固定定位在顶部 */
+  fixed: {
+    type: Boolean,
+    default: false,
+  },
+  /** 是否启用退租查验 Lanhu 稿的紧凑头部 */
+  lanhuCompact: {
+    type: Boolean,
+    default: false,
+  },
+  /** 紧凑模式下 Tab 区域布局，fixed 对齐详情页设计稿的 128rpx 白底 */
+  tabAreaMode: {
+    type: String,
+    default: 'auto',
+  },
+})
+
+const emit = defineEmits<{
+  back: []
+  'update:tabId': [tabId: string]
+  tabChange: [tabId: string, index: number]
+}>()
+
+const statusBarHeightPx = computed((): number => {
+  if (props.lanhuCompact) {
+    const systemStatusBarHeight = uni.getWindowInfo().statusBarHeight
+    return systemStatusBarHeight > 44 ? systemStatusBarHeight : 44
+  }
+  return props.statusBarHeight
+})
+
+const hasTabs = computed((): boolean => {
+  return props.tabList.length > 0
+})
+
+const tabRadioHeight = computed((): string => {
+  return props.tabHeight.toString()
+})
+
+const tabRadioSpace = computed((): string => {
+  return props.tabSpace.toString()
+})
+
+const tabRadioRound = computed((): string => {
+  return props.tabRound.toString()
+})
+
+const tabRadioFontSize = computed((): string => {
+  return props.tabFontSize.toString()
+})
+
+const tabWrapClass = computed((): string => {
+  if (!props.lanhuCompact) {
+    return 'mobile-nav-bar-tabs--default'
+  }
+  if (props.tabAreaMode == 'fixed') {
+    return 'mobile-nav-bar-tabs--compact-fixed'
+  }
+  return 'mobile-nav-bar-tabs--compact'
+})
+
+function handleBack(): void {
+  if (props.customBack) {
+    emit('back')
+    return
+  }
+  uni.navigateBack({
+    delta: 1,
+  })
+}
+
+function handleTabIdUpdate(nextTabId: string): void {
+  emit('update:tabId', nextTabId)
+}
+
+function handleTabChange(nextTabId: string, tabIndex: number): void {
+  emit('tabChange', nextTabId, tabIndex)
+}
+</script>
+
+<style>
+.mobile-nav-bar {
+  background-color: #ffffff;
+}
+
+.mobile-nav-bar--fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+}
+
+.mobile-nav-bar-status {
+  width: 100%;
+}
+
+.mobile-nav-bar-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 88rpx;
+  padding-left: 8rpx;
+  padding-right: 8rpx;
+}
+
+.mobile-nav-bar-row--compact {
+  height: 56rpx;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.mobile-nav-bar-back {
+  position: absolute;
+  top: 0;
+  left: 8rpx;
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.mobile-nav-bar-back--compact {
+  left: 20rpx;
+  width: 40rpx;
+  height: 56rpx;
+}
+
+.mobile-nav-bar-right {
+  position: absolute;
+  top: 0;
+  right: 8rpx;
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.mobile-nav-bar-right--compact {
+  right: 14rpx;
+  width: 108rpx;
+  height: 56rpx;
+}
+
+.mobile-nav-bar-back-image {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.mobile-nav-bar-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  font-size: 32rpx;
+  font-weight: normal;
+  line-height: 42rpx;
+  color: #333333;
+  text-align: center;
+  z-index: 1;
+}
+
+.mobile-nav-bar-title--compact {
+  font-size: 32rpx;
+  line-height: 56rpx;
+}
+
+.mobile-nav-bar-side {
+  width: 88rpx;
+  height: 88rpx;
+}
+
+.mobile-nav-bar-side--compact {
+  width: 108rpx;
+  height: 56rpx;
+}
+
+.mobile-nav-bar-tabs {
+  box-sizing: border-box;
+  background-color: #ffffff;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+}
+
+.mobile-nav-bar-tabs--default {
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
+}
+
+.mobile-nav-bar-tabs--compact {
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+}
+
+.mobile-nav-bar-tabs--compact-fixed {
+  height: 128rpx;
+  padding-top: 20rpx;
+  padding-bottom: 30rpx;
+}
+</style>

@@ -1,0 +1,548 @@
+<template>
+  <view class="rent-check-page">
+    <mobile-nav-bar
+      title="退租查验"
+      :tab-list="tabList"
+      :lanhu-compact="true"
+      v-model:tab-id="currentTabId"
+    >
+      <template #extra>
+        <view class="rent-check-filter-bar">
+          <x-dropdown-menu
+            v-model="activeDropdownIndex"
+            position="static"
+            width="750"
+            height="94"
+            color="#ffffff"
+            :z-index="120"
+            @change="handleDropdownChange"
+          >
+            <x-dropdown-item
+              v-for="filter in filterRows"
+              :key="filter.keyName"
+              :key-name="filter.keyName"
+              :title="filter.title"
+              :font-size="filterFontSize"
+              font-color="#333333"
+              icon="arrow-down-s-fill"
+              active-icon="arrow-up-s-fill"
+              :icon-size="filterDropdownIconSize"
+              active-font-color="#3093FF"
+            >
+              <view class="filter-option-list">
+                <view
+                  v-for="(option, optionIndex) in filter.options"
+                  :key="option.id"
+                  class="filter-option-row"
+                  :class="optionIndex < filter.options.length - 1 ? 'filter-option-row--border' : ''"
+                  @click="handleSelectFilter(filter.keyName, option.id)"
+                >
+                  <text
+                    class="filter-option-title"
+                    :class="filter.selectedId == option.id ? 'filter-option-title--active' : ''"
+                  >{{ option.label }}</text>
+                  <text v-if="filter.selectedId == option.id" class="filter-option-selected">已选</text>
+                </view>
+              </view>
+            </x-dropdown-item>
+
+            <x-dropdown-item
+              key-name="more"
+              title="更多"
+              :font-size="filterFontSize"
+              font-color="#333333"
+              icon=""
+              active-icon=""
+              icon-src="/static/icons/rent-check-out/filter.png"
+              active-icon-src="/static/icons/rent-check-out/filter.png"
+              :icon-size="filterMoreIconSize"
+              active-font-color="#3093FF"
+              :is-btn="true"
+            />
+          </x-dropdown-menu>
+        </view>
+      </template>
+    </mobile-nav-bar>
+
+    <scroll-view class="rent-check-scroll" scroll-y="true">
+      <view v-if="displayedOrderList.length == 0" class="rent-check-empty">
+        <x-empty :loading="false" :empty="true" title="暂无工单，试试调整 Tab 或筛选" :show-btn="false" />
+      </view>
+      <view v-else class="rent-check-list">
+        <inspection-work-order-card
+          v-for="order in displayedOrderList"
+          :key="order.id"
+          :order="order"
+          @primary="handlePrimaryAction"
+          @detail="handleDetailAction"
+          @checkbox-change="handleCheckboxChange"
+        />
+      </view>
+    </scroll-view>
+
+
+
+    <x-action-menu
+      v-model:show="moreMenuVisible"
+      title="更多筛选"
+      :list="moreActionList"
+      @item-click="handleMoreAction"
+    />
+  </view>
+</template>
+
+<script setup lang="uts">
+import type { RADIO_BUTTON, XACTION_MENU_ITEM_INFO } from '@/uni_modules/tmx-ui/interface.uts'
+import type { InspectionWorkOrderCardInfo } from '@/pages/rent-check-out/rent-check-out-types.uts'
+
+type FilterOption = {
+  id: string
+  label: string
+}
+
+type FilterRow = {
+  keyName: string
+  title: string
+  toastName: string
+  options: FilterOption[]
+  selectedId: string
+}
+
+type InspectionOrder = {
+  id: string
+  statusText: string
+  statusKey: string
+  roomName: string
+  address: string
+  visitTime: string
+  visitTimeKey: string
+  createTime: string
+  assigneeId: string
+  primaryAction: string
+  showPrimaryAction: boolean
+  showCheckbox: boolean
+  isOverdue: boolean
+}
+
+const CURRENT_USER_ID = 'zhang-san'
+const filterFontSize = '26'
+const filterDropdownIconSize = '26'
+const filterMoreIconSize = '30'
+
+const tabList: RADIO_BUTTON[] = [
+  { id: 'mine', title: '我的工单' } as RADIO_BUTTON,
+  { id: 'pending', title: '待接收' } as RADIO_BUTTON,
+  { id: 'all', title: '全部' } as RADIO_BUTTON,
+]
+
+const currentTabId = ref<string>('mine')
+const activeDropdownIndex = ref<number>(-1)
+const moreMenuVisible = ref<boolean>(false)
+const selectedStatusId = ref<string>('all')
+const selectedTimeId = ref<string>('all')
+const selectedPersonId = ref<string>('all')
+const onlyOverdue = ref<boolean>(false)
+/** 已选中的工单 id 集合 */
+const checkedOrderIdSet = ref<string[]>(['order-1202'])
+
+const statusOptions: FilterOption[] = [
+  { id: 'all', label: '全部状态' },
+  { id: 'pending', label: '待查验' },
+  { id: 'in-progress', label: '进行中' },
+  { id: 'completed', label: '已完成' },
+  { id: 'overdue', label: '已逾期' },
+]
+
+const timeOptions: FilterOption[] = [
+  { id: 'all', label: '全部时间' },
+  { id: 'today', label: '今天' },
+  { id: 'tomorrow', label: '明天' },
+  { id: 'this-week', label: '本周' },
+]
+
+const personOptions: FilterOption[] = [
+  { id: 'all', label: '全部人员' },
+  { id: 'zhang-san', label: '张三' },
+  { id: 'li-si', label: '李四' },
+  { id: 'wang-wu', label: '王五' },
+]
+
+const filterRows = computed((): FilterRow[] => {
+  return [
+    {
+      keyName: 'status',
+      title: '按状态',
+      toastName: '状态',
+      options: statusOptions,
+      selectedId: selectedStatusId.value,
+    },
+    {
+      keyName: 'time',
+      title: '按时间',
+      toastName: '时间',
+      options: timeOptions,
+      selectedId: selectedTimeId.value,
+    },
+    {
+      keyName: 'person',
+      title: '按人员',
+      toastName: '人员',
+      options: personOptions,
+      selectedId: selectedPersonId.value,
+    },
+  ] as FilterRow[]
+})
+
+const moreActionList = computed((): XACTION_MENU_ITEM_INFO[] => {
+  return [
+    {
+      id: 'overdue',
+      title: onlyOverdue.value ? '✓ 仅看逾期' : '仅看逾期',
+    },
+    {
+      id: 'export',
+      title: '导出工单',
+    },
+    {
+      id: 'reset',
+      title: '重置筛选',
+    },
+  ] as XACTION_MENU_ITEM_INFO[]
+})
+
+/** 工单 mock 数据 */
+const allOrderList: InspectionOrder[] = [
+  {
+    id: 'order-1201',
+    statusText: '待接收',
+    statusKey: 'pending',
+    roomName: 'A2栋1201',
+    address: '某某区某某街道某某花园',
+    visitTime: '2025-11-14 8点-10点',
+    visitTimeKey: 'today',
+    createTime: '2025-10-17 12:00:00',
+    assigneeId: 'zhang-san',
+    primaryAction: '接单',
+    showPrimaryAction: true,
+    showCheckbox: true,
+    isOverdue: false,
+  },
+  {
+    id: 'order-1202',
+    statusText: '进行中',
+    statusKey: 'in-progress',
+    roomName: 'A2栋1202',
+    address: '某某区某某街道某某花园',
+    visitTime: '2025-11-14 8点-10点',
+    visitTimeKey: 'today',
+    createTime: '2025-10-16 12:00:00',
+    assigneeId: 'zhang-san',
+    primaryAction: '验房',
+    showPrimaryAction: true,
+    showCheckbox: true,
+    isOverdue: false,
+  },
+  {
+    id: 'order-1203',
+    statusText: '进行中',
+    statusKey: 'in-progress',
+    roomName: 'A2栋1203',
+    address: '某某区某某街道某某花园',
+    visitTime: '2025-11-14 8点-10点',
+    visitTimeKey: 'today',
+    createTime: '2025-10-17 12:00:00',
+    assigneeId: 'zhang-san',
+    primaryAction: '',
+    showPrimaryAction: false,
+    showCheckbox: false,
+    isOverdue: false,
+  },
+  {
+    id: 'order-1204',
+    statusText: '进行中',
+    statusKey: 'in-progress',
+    roomName: 'A2栋1203',
+    address: '某某区某某街道某某花园',
+    visitTime: '2025-11-14 8点-10点',
+    visitTimeKey: 'today',
+    createTime: '2025-10-17 12:00:00',
+    assigneeId: 'zhang-san',
+    primaryAction: '',
+    showPrimaryAction: false,
+    showCheckbox: false,
+    isOverdue: false,
+  },
+  {
+    id: 'order-1205',
+    statusText: '已完成',
+    statusKey: 'completed',
+    roomName: 'A2栋1204',
+    address: '某某区某某街道某某花园',
+    visitTime: '2025-11-14 8点-10点',
+    visitTimeKey: 'today',
+    createTime: '2025-10-17 12:00:00',
+    assigneeId: 'zhang-san',
+    primaryAction: '评价',
+    showPrimaryAction: true,
+    showCheckbox: true,
+    isOverdue: false,
+  },
+]
+
+const displayedOrderList = computed((): InspectionWorkOrderCardInfo[] => {
+  const result: InspectionWorkOrderCardInfo[] = []
+  for (let index = 0; index < allOrderList.length; index++) {
+    const order = allOrderList[index]
+
+    // Tab 过滤
+    if (currentTabId.value == 'mine') {
+      if (order.assigneeId != CURRENT_USER_ID) {
+        continue
+      }
+    } else if (currentTabId.value == 'pending') {
+      if (order.statusKey != 'pending') {
+        continue
+      }
+    } else if (currentTabId.value == 'all') {
+      // 全部：不过滤
+    }
+
+    if (selectedStatusId.value != 'all') {
+      if (selectedStatusId.value == 'overdue') {
+        if (!order.isOverdue) {
+          continue
+        }
+      } else if (order.statusKey != selectedStatusId.value) {
+        continue
+      }
+    }
+    if (selectedTimeId.value != 'all' && order.visitTimeKey != selectedTimeId.value) {
+      continue
+    }
+    if (selectedPersonId.value != 'all' && order.assigneeId != selectedPersonId.value) {
+      continue
+    }
+    if (onlyOverdue.value && !order.isOverdue) {
+      continue
+    }
+    let orderChecked = false
+    for (let checkedIndex = 0; checkedIndex < checkedOrderIdSet.value.length; checkedIndex++) {
+      if (checkedOrderIdSet.value[checkedIndex] == order.id) {
+        orderChecked = true
+        break
+      }
+    }
+    result.push({
+      id: order.id,
+      statusText: order.statusText,
+      statusKey: order.statusKey,
+      roomName: order.roomName,
+      address: order.address,
+      visitTime: order.visitTime,
+      createTime: order.createTime,
+      primaryAction: order.primaryAction,
+      showPrimaryAction: order.showPrimaryAction,
+      showCheckbox: order.showCheckbox,
+      checked: orderChecked,
+    } as InspectionWorkOrderCardInfo)
+  }
+  return result
+})
+
+function showFilterToast(toastName: string, optionId: string, options: FilterOption[]): void {
+  let label = optionId
+  for (let i = 0; i < options.length; i++) {
+    if (options[i].id == optionId) {
+      label = options[i].label
+      break
+    }
+  }
+  uni.showToast({ title: toastName + '：' + label, icon: 'none' })
+}
+
+function closeDropdownMenu(): void {
+  activeDropdownIndex.value = -1
+}
+
+function handleDropdownChange(dropdownIndex: number, keyName: string, isOpen: boolean): void {
+  if (keyName != 'more' || !isOpen) {
+    return
+  }
+  closeDropdownMenu()
+  moreMenuVisible.value = true
+}
+
+function handleSelectFilter(keyName: string, optionId: string): void {
+  let options = statusOptions
+  let toastName = '状态'
+  if (keyName == 'time') {
+    options = timeOptions
+    toastName = '时间'
+    selectedTimeId.value = optionId
+  } else if (keyName == 'person') {
+    options = personOptions
+    toastName = '人员'
+    selectedPersonId.value = optionId
+  } else {
+    selectedStatusId.value = optionId
+  }
+  closeDropdownMenu()
+  showFilterToast(toastName, optionId, options)
+}
+
+function handleMoreAction(actionIndex: number): void {
+  const actionItem = moreActionList.value[actionIndex]
+  if (actionItem.id == 'reset') {
+    selectedStatusId.value = 'all'
+    selectedTimeId.value = 'all'
+    selectedPersonId.value = 'all'
+    onlyOverdue.value = false
+    uni.showToast({ title: '已重置筛选', icon: 'none' })
+    return
+  }
+  if (actionItem.id == 'overdue') {
+    onlyOverdue.value = !onlyOverdue.value
+    uni.showToast({
+      title: onlyOverdue.value ? '已开启：仅看逾期' : '已关闭：仅看逾期',
+      icon: 'none',
+    })
+    return
+  }
+  uni.showToast({
+    title: '已导出 ' + displayedOrderList.value.length.toString() + ' 条（模拟）',
+    icon: 'none',
+  })
+}
+
+function findOrderById(orderId: string): InspectionOrder | null {
+  for (let index = 0; index < allOrderList.length; index++) {
+    const order = allOrderList[index]
+    if (order.id == orderId) {
+      return order
+    }
+  }
+  return null
+}
+
+function handlePrimaryAction(orderId: string): void {
+  const order = findOrderById(orderId)
+  if (order == null) {
+    return
+  }
+  if (order.primaryAction == '验房') {
+    uni.navigateTo({
+      url: '/pages/rent-check-out/rent-check-out-inspect?orderId=' + encodeURIComponent(order.id),
+    })
+    return
+  }
+  uni.showToast({ title: '已操作：' + order.roomName, icon: 'none' })
+}
+
+/**
+ * 切换工单选中状态。
+ */
+function handleCheckboxChange(orderId: string): void {
+  const targetOrder = findOrderById(orderId)
+  if (targetOrder == null) {
+    return
+  }
+  let alreadyChecked = false
+  for (let index = 0; index < checkedOrderIdSet.value.length; index++) {
+    if (checkedOrderIdSet.value[index] == orderId) {
+      alreadyChecked = true
+      break
+    }
+  }
+  const nextCheckedIds: string[] = []
+  for (let index = 0; index < checkedOrderIdSet.value.length; index++) {
+    const checkedOrderId = checkedOrderIdSet.value[index]
+    if (checkedOrderId != targetOrder.id) {
+      nextCheckedIds.push(checkedOrderId)
+    }
+  }
+  if (!alreadyChecked) {
+    nextCheckedIds.push(targetOrder.id)
+  }
+  checkedOrderIdSet.value = nextCheckedIds
+}
+
+function handleDetailAction(orderId: string): void {
+  uni.navigateTo({
+    url: '/pages/rent-check-out/rent-check-out-detail?orderId=' + encodeURIComponent(orderId),
+  })
+}
+</script>
+
+<style>
+.rent-check-page {
+  flex: 1;
+  background-color: #F5F5F5;
+}
+
+.rent-check-filter-bar {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  background-color: #ffffff;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #eeeeee;
+}
+
+.rent-check-filter-bar .xDropMenuBarStatic {
+  box-sizing: border-box;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+}
+
+.filter-option-list {
+  background-color: #ffffff;
+}
+
+.filter-option-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 88rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+}
+
+.filter-option-row--border {
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f0f0;
+}
+
+.filter-option-title {
+  font-size: 28rpx;
+  line-height: 1.2em;
+  color: #333333;
+}
+
+.filter-option-title--active {
+  color: #3093FF;
+}
+
+.filter-option-selected {
+  font-size: 26rpx;
+  line-height: 1.2em;
+  color: #3093FF;
+}
+
+.rent-check-scroll {
+  flex: 1;
+}
+
+.rent-check-list {
+  padding-top: 16rpx;
+  padding-bottom: 24rpx;
+  position: relative;
+}
+
+.rent-check-empty {
+  padding-top: 120rpx;
+}
+
+</style>

@@ -1,0 +1,44 @@
+<template>
+	<view class="container">
+		<image class="logo" src="/static/logo.png"></image>
+		<text class="title">{{title}}</text>
+		<button class="entry-button" @click="handleNavigateToRentCheckOutList">进入退租查验列表</button>
+	</view>
+</template>
+
+<script setup lang="uts">
+	const title = ref('Hello')
+
+	function handleNavigateToRentCheckOutList() {
+		uni.navigateTo({
+			url: '/pages/rent-check-out/rent-check-out',
+		})
+	}
+</script>
+
+<style>
+	.container {
+		padding-top: 40rpx;
+	}
+
+	.logo {
+		height: 100px;
+		width: 100px;
+		margin: 100px auto 25px auto;
+	}
+
+	.title {
+		font-size: 18px;
+		color: #8f8f94;
+		text-align: center;
+	}
+
+	.entry-button {
+		margin: 48rpx 32rpx 0 32rpx;
+		height: 88rpx;
+		border-radius: 44rpx;
+		background-color: #1677ff;
+		color: #ffffff;
+		font-size: 30rpx;
+	}
+</style>

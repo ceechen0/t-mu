@@ -1,0 +1,25 @@
+/** 查验工单卡片展示数据 */
+export type InspectionWorkOrderCardInfo = {
+  /** 工单唯一标识 */
+  id: string
+  /** 工单状态文案 */
+  statusText: string
+  /** 工单状态标识（用于推导颜色） */
+  statusKey: string
+  /** 房源房号 */
+  roomName: string
+  /** 房源地址 */
+  address: string
+  /** 预约上门时间 */
+  visitTime: string
+  /** 创建时间 */
+  createTime: string
+  /** 左侧主操作文案 */
+  primaryAction: string
+  /** 是否展示左侧主操作按钮 */
+  showPrimaryAction: boolean
+  /** 是否展示底部复选框 */
+  showCheckbox: boolean
+  /** 复选框是否选中 */
+  checked: boolean
+}

@@ -1,0 +1,400 @@
+<template>
+  <view class="detail-page">
+    <mobile-nav-bar
+      title="工单详情"
+      :tab-list="sectionTabList"
+      :lanhu-compact="true"
+      tab-area-mode="fixed"
+      v-model:tab-id="currentSectionId"
+    />
+
+    <scroll-view class="detail-scroll" scroll-y="true">
+      <view v-if="currentSectionId == 'order'" class="detail-body">
+        <view class="detail-card detail-steps-card">
+          <x-steps
+            v-model="currentStepIndex"
+            active-color="#2F8CFF"
+            color="#333333"
+            :icon-size="stepIconSize"
+            :label-size="stepLabelSize"
+            :line-padding="stepLinePadding"
+            :disabled="true"
+          >
+            <x-steps-item label="发起工单" />
+            <x-steps-item label="审核" />
+            <x-steps-item label="处理中" />
+            <x-steps-item label="关闭工单" />
+          </x-steps>
+        </view>
+
+        <view class="detail-card detail-info-card">
+          <view
+            v-for="(row, rowIndex) in orderInfoRows"
+            :key="row.label"
+            class="detail-info-row"
+            :class="[
+              rowIndex < orderInfoRows.length - 1 ? 'detail-info-row--border' : '',
+              row.multiline ? 'detail-info-row--multiline' : '',
+            ]"
+          >
+            <text class="detail-info-label">{{ row.label }}</text>
+            <view class="detail-info-value-wrap">
+              <text
+                class="detail-info-value"
+                :class="row.multiline ? 'detail-info-value--multiline' : ''"
+              >{{ row.value }}</text>
+              <image
+                v-if="row.showEditIcon"
+                class="detail-info-edit-icon"
+                src="/static/icons/rent-check-out/edit.png"
+                mode="aspectFit"
+                @click="handleEditVisitTime"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view v-else class="detail-body">
+        <view class="detail-card detail-customer-card">
+          <x-collapse
+            v-model="customerCollapseNames"
+            :multiple="false"
+          >
+            <x-collapse-item
+              name="customer"
+              :custom="true"
+              :show-bottom-line="false"
+            >
+              <template #custom="{ status }">
+                <view class="detail-customer-header">
+                  <view class="detail-customer-title-wrap">
+                    <text class="detail-customer-title">客户信息</text>
+                  </view>
+                  <view class="detail-customer-toggle">
+                    <x-icon
+                      :name="status ? 'arrow-up-s-line' : 'arrow-down-s-line'"
+                      color="#333333"
+                      font-size="34"
+                    />
+                  </view>
+                </view>
+              </template>
+
+              <view class="detail-customer-content">
+                <view
+                  v-for="(row, rowIndex) in customerInfoRows"
+                  :key="row.label"
+                  class="detail-info-row detail-customer-info-row"
+                  :class="rowIndex < customerInfoRows.length - 1 ? 'detail-customer-info-row--border' : ''"
+                >
+                  <view class="detail-customer-label-wrap">
+                    <text class="detail-info-label detail-customer-label">{{ row.label }}</text>
+                  </view>
+                  <view class="detail-info-value-wrap">
+                    <text class="detail-info-value detail-customer-value">{{ row.value }}</text>
+                  </view>
+                </view>
+              </view>
+            </x-collapse-item>
+          </x-collapse>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="detail-bottom-bar" :style="bottomBarStyle">
+      <x-button
+        color="#3093FF"
+        font-color="#FFFFFF"
+        :block="true"
+        :height="primaryButtonHeight"
+        :round="primaryButtonRound"
+        :font-size="primaryButtonFontSize"
+        @click="handleInspect"
+      >
+        查验
+      </x-button>
+    </view>
+  </view>
+</template>
+
+<script setup lang="uts">
+import type { RADIO_BUTTON } from '@/uni_modules/tmx-ui/interface.uts'
+
+type DetailInfoRow = {
+  label: string
+  value: string
+  showEditIcon: boolean
+  multiline: boolean
+}
+
+const stepIconSize = '40'
+const stepLabelSize = '22'
+const stepLinePadding = '24'
+const primaryButtonHeight = '80'
+const primaryButtonRound = '8'
+const primaryButtonFontSize = '32'
+
+const safeAreaBottom = uni.getWindowInfo().safeAreaInsets.bottom
+
+const sectionTabList: RADIO_BUTTON[] = [
+  { id: 'order', title: '工单' } as RADIO_BUTTON,
+  { id: 'customer', title: '客户信息' } as RADIO_BUTTON,
+]
+
+const currentSectionId = ref<string>('order')
+const currentStepIndex = ref<number>(2)
+const orderId = ref<string>('order-1201')
+const customerCollapseNames = ref<string[]>(['customer'])
+
+const orderInfoRows = computed((): DetailInfoRow[] => {
+  return [
+    {
+      label: '处理人',
+      value: '李建国',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '上门时间',
+      value: '2025-10-22 8点-10点',
+      showEditIcon: true,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '房间号',
+      value: '1201',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '楼栋',
+      value: 'A2座',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '地址',
+      value: '某某区某某街道某某花园',
+      showEditIcon: false,
+      multiline: true,
+    } as DetailInfoRow,
+  ]
+})
+
+const customerInfoRows = computed((): DetailInfoRow[] => {
+  return [
+    {
+      label: '客户姓名',
+      value: '李建国',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '联系方式',
+      value: '12345678901',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+    {
+      label: '起租日期',
+      value: '2025-10-17',
+      showEditIcon: false,
+      multiline: false,
+    } as DetailInfoRow,
+  ]
+})
+
+const bottomBarStyle = computed((): string => {
+  return 'padding-bottom:' + safeAreaBottom.toString() + 'px;'
+})
+
+onLoad((options: OnLoadOptions) => {
+  const routeOrderId = options['orderId']
+  if (routeOrderId != null && routeOrderId.length > 0) {
+    orderId.value = routeOrderId
+  }
+})
+
+function handleEditVisitTime(): void {
+  uni.showToast({ title: '修改上门时间（模拟）', icon: 'none' })
+}
+
+function handleInspect(): void {
+  uni.navigateTo({
+    url: '/pages/rent-check-out/rent-check-out-inspect-result?orderId=' + encodeURIComponent(orderId.value),
+  })
+}
+</script>
+
+<style>
+.detail-page {
+  flex: 1;
+  background-color: #f5f5f5;
+}
+
+.detail-scroll {
+  flex: 1;
+}
+
+.detail-body {
+  padding-top: 16rpx;
+  padding-bottom: 24rpx;
+}
+
+.detail-card {
+  margin-left: 30rpx;
+  margin-right: 30rpx;
+  margin-bottom: 16rpx;
+  border-radius: 8rpx;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.detail-steps-card {
+  box-sizing: border-box;
+  height: 180rpx;
+  padding-top: 50rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+}
+
+.detail-info-card {
+  box-sizing: border-box;
+  min-height: 460rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+}
+
+.detail-info-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 92rpx;
+}
+
+.detail-info-row--multiline {
+  min-height: 92rpx;
+}
+
+.detail-info-row--border {
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f0f0;
+}
+
+.detail-info-label {
+  width: 160rpx;
+  font-size: 26rpx;
+  line-height: 1.3em;
+  color: #333333;
+}
+
+.detail-info-value-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.detail-info-value {
+  font-size: 26rpx;
+  line-height: 1.3em;
+  color: #333333;
+  text-align: right;
+}
+
+.detail-info-value--multiline {
+  line-height: 1.4em;
+}
+
+.detail-info-edit-icon {
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 12rpx;
+}
+
+.detail-customer-card {
+  box-sizing: border-box;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #f0f4fa;
+}
+
+.detail-customer-header {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 108rpx;
+}
+
+.detail-customer-title-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-customer-title {
+  font-size: 30rpx;
+  font-weight: bold;
+  line-height: 40rpx;
+  color: #333333;
+}
+
+.detail-customer-toggle {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 26rpx;
+  background-color: #f6f8fb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-customer-content {
+  margin-left: 16rpx;
+  margin-right: 16rpx;
+  padding-top: 2rpx;
+  padding-bottom: 14rpx;
+}
+
+.detail-customer-info-row {
+  min-height: 88rpx;
+}
+
+.detail-customer-info-row--border {
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f3f5f8;
+}
+
+.detail-customer-label-wrap {
+  width: 210rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-customer-label {
+  width: auto;
+  color: #666666;
+}
+
+.detail-customer-value {
+  font-weight: bold;
+}
+
+.detail-bottom-bar {
+  box-sizing: border-box;
+  height: 160rpx;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+  padding-top: 20rpx;
+  background-color: #ffffff;
+}
+</style>
